@@ -21,15 +21,21 @@ The app starts on C major in octave 4. It synthesizes and caches 280 chord and o
 
 ## Run locally
 
-Use a 64-bit Python 3.10 environment on Windows, a webcam, and audio output. Run these commands in PowerShell from the repository directory.
+Use 64-bit Python 3.11 on Windows (x86-64), a webcam, and working audio output. Open PowerShell and run:
 
 ```powershell
-py -3.10 -m venv .venv
+git clone https://github.com/KOUSHAIN/Virtual-Instrument.git
+cd Virtual-Instrument
+python --version
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe main.py
 ```
 
-If the wrong camera opens, adjust the device index in [config_settings.py](config_settings.py). The wheel layout is designed for the default 1280×720 preview.
+Check that `python --version` reports Python 3.11 before creating the environment. If you use the Windows Python launcher, `py -3.11 -m venv .venv` selects that version explicitly.
+
+Give the app time to synthesize the chord bank before the window appears. If the preview fails to open, allow desktop apps to access the webcam in Windows settings and close any app already using it. If the wrong camera opens, adjust the device index in [config_settings.py](config_settings.py). The wheel layout is designed for a 1280×720 preview.
 
 ## How it works
 
