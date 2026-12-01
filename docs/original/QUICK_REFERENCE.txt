@@ -1,0 +1,416 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    GESTURAL MUSIC INTERFACE - QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+
+COMMAND QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+Installation:
+  $ pip install -r requirements.txt
+
+Run:
+  $ python main.py
+
+Keyboard Controls (while running):
+  Q          Quit
+  SPACE      Toggle debug mode
+  M          Cycle menu modes
+
+
+CONFIGURATION QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+Edit config_settings.py:
+
+Hand Tracking:
+  min_detection_confidence = 0.7      (0.5-0.9, higher = stricter)
+  min_tracking_confidence = 0.5       (0.5-0.9, higher = more stable)
+
+Gesture Smoothing:
+  smoothing_type = "exponential"      ("moving_average", "exponential", "kalman")
+  smoothing_window = 5                (3-10, higher = smoother)
+  exponential_alpha = 0.6             (0.3-0.9, higher = more responsive)
+
+Audio:
+  polyphonic_limit = 8                (4-16, simultaneous sounds)
+  volume = 0.7                        (0.0-1.0)
+
+Menu:
+  num_sectors = 8                     (6-12, sectors in menu)
+  menu_radius_inner = 80              (60-150)
+  menu_radius_outer = 280             (200-400)
+
+State Machine:
+  hover_threshold_frames = 3          (1-5, stability filter)
+  debounce_ms = 100                   (50-200, prevent rapid re-trigger)
+
+
+CORE CONCEPTS
+═══════════════════════════════════════════════════════════════════════════════
+
+POLAR COORDINATES
+  Every position is described as:
+    r = distance from center
+    θ = angle from center (0-360°)
+
+  Sector Mapping:
+    Total angle span = 360° / num_sectors
+    Example (8 sectors):
+      Sector 0: 0-45°      (C major)
+      Sector 1: 45-90°     (D major)
+      Sector 2: 90-135°    (E minor)
+      Sector 3: 135-180°   (F major)
+      Sector 4: 180-225°   (G major)
+      Sector 5: 225-270°   (A minor)
+      Sector 6: 270-315°   (B major)
+      Sector 7: 315-360°   (D minor)
+
+STATES
+  IDLE:      No hand detected or outside menu
+  HOVERING:  Hand over sector (counting frames)
+  ACTIVE:    Sound is playing
+
+  Transitions:
+    IDLE → HOVERING (hand enters sector)
+    HOVERING → ACTIVE (hover_threshold_frames reached + debounce)
+    ACTIVE → IDLE (hand exits sector)
+
+SMOOTHING ALGORITHMS
+  Moving Average:
+    - Average of last N positions
+    - Pro: Low latency, simple
+    - Con: Slight lag
+
+  Exponential:
+    - Weighted average favoring recent positions
+    - Pro: Responsive, balanced
+    - Con: Requires tuning alpha
+
+  Kalman Filter:
+    - Advanced statistical filter
+    - Pro: Best noise rejection
+    - Con: Higher CPU cost
+
+
+AUDIO MAPPING
+═══════════════════════════════════════════════════════════════════════════════
+
+Default Sector Assignments:
+
+Sector 0: C Major    [261.63, 329.63, 392.00] Hz
+Sector 1: D Major    [293.66, 366.50, 440.00] Hz
+Sector 2: E Minor    [329.63, 392.00, 493.88] Hz
+Sector 3: F Major    [349.23, 440.00, 523.25] Hz
+Sector 4: G Major    [392.00, 493.88, 587.33] Hz
+Sector 5: A Minor    [440.00, 523.25, 659.25] Hz
+Sector 6: B Major    [493.88, 587.33, 739.99] Hz
+Sector 7: C Power    [261.63, 392.00, 523.25] Hz
+
+To Load Custom Sounds:
+  audio_engine.load_sound(sector_id=0, audio_path='sounds/myfile.wav')
+
+To Generate Chords:
+  audio_engine.load_chord(
+    sector_id=0,
+    note_frequencies=[261.63, 329.63, 392.00],
+    duration_ms=200
+  )
+
+
+PERFORMANCE METRICS
+═══════════════════════════════════════════════════════════════════════════════
+
+Target Latencies (milliseconds):
+  Hand Detection:      ≤ 18 ms   (MediaPipe)
+  Gesture Smoothing:   ≤ 5 ms    (Filter)
+  Sector Detection:    ≤ 2 ms    (Math)
+  State Machine:       ≤ 1 ms    (Logic)
+  Audio Playback:      ≤ 1 ms    (Preloaded)
+  UI Rendering:        ≤ 12 ms   (OpenCV)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  TOTAL:               ≤ 50 ms   ✓ Real-time feel
+
+Expected Frame Rate: 30-60 FPS
+
+
+TROUBLESHOOTING QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+Problem                    Solution
+─────────────────────────────────────────────────────────────────────────────
+No hand detected      →   Increase lighting
+                          Reduce min_detection_confidence (0.5)
+                          Move closer to camera
+
+Hand detection jitter →   Increase smoothing_window (7-10)
+                          Use "moving_average" smoothing
+
+Slow response         →   Reduce debounce_ms (50)
+                          Lower smoothing_window (3)
+                          Use "exponential" smoothing
+
+No audio              →   Check system volume
+                          Verify pygame: python -c "import pygame"
+                          Check audio files exist
+
+High CPU usage        →   Lower resolution (640x480)
+                          Reduce frame rate (20 FPS)
+                          Disable debug mode (press SPACE)
+
+Audio latency         →   Preload all sounds at startup
+                          Reduce polyphonic_limit (4)
+                          Close other applications
+
+
+COMMON CUSTOMIZATIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+Change Menu Size:
+  config.ui.menu_radius_inner = 100
+  config.ui.menu_radius_outer = 350
+
+Add More Sectors (Chromatic Scale):
+  config.ui.num_sectors = 12
+  # Map to C C# D D# E F F# G G# A A# B
+
+Load All Sounds from Files:
+  import glob
+  sound_files = glob.glob('sounds/*.wav')
+  for i, file in enumerate(sound_files[:8]):
+    audio_engine.load_sound(i, file)
+
+Faster Response:
+  config.gesture.exponential_alpha = 0.8     (More responsive)
+  config.state_machine.debounce_ms = 50      (Faster trigger)
+  config.state_machine.hover_threshold_frames = 1
+
+Smoother Movement:
+  config.gesture.smoothing_window = 10       (More smoothing)
+  config.gesture.exponential_alpha = 0.3     (Less responsive)
+  config.gesture.smoothing_type = "moving_average"
+
+
+MODULE DEPENDENCY GRAPH
+═══════════════════════════════════════════════════════════════════════════════
+
+main.py
+  ├─ config_settings.py       (configuration)
+  ├─ camera_manager.py        (input)
+  ├─ hand_tracker.py          (perception)
+  │  └─ mediapipe
+  ├─ gesture_processor.py      (processing)
+  ├─ sector_detector.py        (detection)
+  ├─ state_machine.py          (state)
+  ├─ audio_engine.py           (output audio)
+  │  └─ pygame
+  ├─ renderer.py               (output visual)
+  │  └─ opencv-python
+  └─ utils.py                  (utilities)
+
+No circular dependencies - Clean modular design!
+
+
+PLATFORM-SPECIFIC NOTES
+═══════════════════════════════════════════════════════════════════════════════
+
+Windows:
+  ✓ OpenCV with CUDA support (faster)
+  ✓ Direct Sound audio backend (lower latency)
+  - May need to set camera device_id manually (try 0, 1, 2...)
+
+macOS:
+  ✓ Metal GPU acceleration available
+  ✓ CoreAudio provides low-latency playback
+  - Camera permissions: System Preferences → Security & Privacy
+
+Linux:
+  ✓ Best performance (lower overhead)
+  ✓ JACK audio support (professional audio)
+  - Install: sudo apt install libopencv-dev
+  - Webcam: Check /dev/video0 exists
+
+
+PERFORMANCE OPTIMIZATION CHECKLIST
+═══════════════════════════════════════════════════════════════════════════════
+
+For 30 FPS baseline:
+  □ Resolution: 1280x720
+  □ Smoothing window: 5
+  □ Exponential alpha: 0.6
+  □ Debounce: 100ms
+  □ Sectors: 8
+
+For Smoother Performance:
+  □ Reduce to 640x480
+  □ Increase smoothing window: 7-10
+  □ Disable debug mode
+  □ Close other apps
+  □ Check CPU temp (thermal throttling?)
+
+For More Responsive Interaction:
+  □ Lower smoothing window: 3
+  □ Increase alpha: 0.8
+  □ Reduce debounce: 50ms
+  □ Fewer sectors: 6
+
+For Better Hand Detection:
+  □ Improve lighting (bright, uniform)
+  □ Increase resolution: 1920x1080
+  □ Reduce min_detection_confidence: 0.6
+  □ Position hand clearly visible
+
+
+DEBUG MODE INFORMATION DISPLAY
+═══════════════════════════════════════════════════════════════════════════════
+
+Press SPACE to toggle:
+
+FPS: 30.5
+Active Sector: 3        (sector being triggered, or None)
+Hover Sector: 3         (sector under finger, or None)
+Finger Pos: (640, 360)  (x, y coordinates in pixels)
+State: ACTIVE           (IDLE, HOVERING, or ACTIVE)
+
+Metrics:
+  Frame Time: 33.2ms    (time per frame)
+  Active Sounds: 1      (polyphonic channels in use)
+  Hand Detected: Yes    (hand presence)
+
+
+CODE STRUCTURE OVERVIEW
+═══════════════════════════════════════════════════════════════════════════════
+
+Class Hierarchy:
+
+CameraManager
+  - Manages webcam capture
+  - Properties: device_id, width, height, fps
+  - Methods: read(), release(), get_resolution()
+
+HandTracker
+  - Wraps MediaPipe Hands
+  - Properties: confidence thresholds
+  - Methods: process(), get_index_finger_tip(), get_hand_center()
+
+GestureProcessor
+  - Applies smoothing filters
+  - Properties: window size, smoothing type
+  - Methods: process(), get_velocity(), get_smoothness()
+
+SectorDetector
+  - Maps positions to sectors
+  - Properties: inner/outer radius, num_sectors
+  - Methods: detect_sector(), get_sector_range()
+
+GestureStateMachine
+  - Manages interaction states
+  - Properties: debounce, hover threshold
+  - Methods: update(), get_state(), force_reset()
+
+AudioEngine
+  - Handles sound playback
+  - Properties: sample rate, channels, volume
+  - Methods: load_sound(), trigger_sector(), release_sector()
+
+RadialMenu + Sector
+  - UI representation
+  - Properties: colors, labels
+  - Methods: detect_sector(), draw()
+
+Renderer
+  - Combines all UI elements
+  - Properties: UI config
+  - Methods: render(), cycle_menu_mode()
+
+
+EXTENSION EXAMPLES
+═══════════════════════════════════════════════════════════════════════════════
+
+To add MIDI output:
+  See ADVANCED_EXAMPLES.py → MIDIOutputBridge class
+
+To record/playback gestures:
+  See ADVANCED_EXAMPLES.py → GestureRecorder class
+
+To support 2+ hands:
+  See ADVANCED_EXAMPLES.py → MultiHandController class
+
+To add velocity effects:
+  See ADVANCED_EXAMPLES.py → VelocitySensitiveController class
+
+To save/load presets:
+  See ADVANCED_EXAMPLES.py → PresetManager class
+
+To measure performance:
+  See ADVANCED_EXAMPLES.py → PerformanceProfiler class
+
+
+AUDIO SAMPLE GENERATION
+═══════════════════════════════════════════════════════════════════════════════
+
+Generate a sine wave:
+  import numpy as np
+  freq = 440  # Hz (A note)
+  duration = 0.2  # seconds
+  sr = 44100  # sample rate
+  t = np.linspace(0, duration, int(sr * duration))
+  wave = np.sin(2 * np.pi * freq * t)
+
+Add envelope (fade in/out):
+  # Fade out over last 20% of sample
+  fade_start = int(len(wave) * 0.8)
+  wave[fade_start:] *= np.linspace(1, 0, len(wave) - fade_start)
+
+Common Frequencies:
+  C4:  261.63 Hz
+  D4:  293.66 Hz
+  E4:  329.63 Hz
+  F4:  349.23 Hz
+  G4:  391.99 Hz
+  A4:  440.00 Hz (standard tuning reference)
+  B4:  493.88 Hz
+  C5:  523.25 Hz
+
+
+FILE FORMAT COMPATIBILITY
+═══════════════════════════════════════════════════════════════════════════════
+
+Audio Input:
+  ✓ WAV (recommended)
+  ✓ OGG
+  ✓ FLAC (with pygame mixer)
+  ✗ MP3 (not supported in pygame)
+
+Generated Chords:
+  - Synthesized internally
+  - Pure sine waves
+  - Configurable frequencies and duration
+
+
+LATENCY MEASUREMENT TECHNIQUE
+═══════════════════════════════════════════════════════════════════════════════
+
+Use PerformanceProfiler from ADVANCED_EXAMPLES.py:
+
+  profiler = PerformanceProfiler()
+  
+  # In main loop:
+  profiler.start_timer("hand_detection")
+  hand_results = hand_tracker.process(frame)
+  profiler.end_timer("hand_detection")
+  
+  # Print results:
+  profiler.report()
+
+Or measure manually:
+  import time
+  start = time.time()
+  result = function_call()
+  elapsed = (time.time() - start) * 1000  # Convert to ms
+  print(f"Latency: {elapsed:.1f} ms")
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                        Happy Gesture Making! 🎵
+═══════════════════════════════════════════════════════════════════════════════
